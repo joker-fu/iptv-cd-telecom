@@ -45,11 +45,12 @@ def filterCategory(v):
 
 
 # 无法通过rtsp直接播放的频道
-rtsp_cannot_play = ['四川卫视4K','湖南卫视4K','江苏卫视4K','浙江卫视4K','东方卫视4K','深圳卫视4K','广东卫视4K','山东卫视4K']
+rtsp_cannot_play = ['湖南卫视4K','江苏卫视4K','浙江卫视4K','东方卫视4K','深圳卫视4K','广东卫视4K','山东卫视4K']
+# 4k频道排序
+weishi_4k_sourt = ['四川卫视4K','北京卫视4K','湖南卫视4K','江苏卫视4K','浙江卫视4K','东方卫视4K','深圳卫视4K','广东卫视4K','山东卫视4K']
 # rtsp_cannot_play = []
 
 def generateM3U8(file):
-    os.makedirs(os.path.dirname(file), exist_ok=True)
     file = open(file, "w", encoding='utf-8')
     name = '成都电信IPTV - ' + datetime.now(china_tz).strftime("%Y-%m-%d %H:%M:%S")
     # title = f'#EXTM3U name="{name}"' + ' x-tvg-url="https://epg.erw.cc/all.xml.gz" url-tvg="http://epg.51zmt.top:8000/e.xml.gz"\n'
@@ -75,7 +76,6 @@ def generateM3U8(file):
     print("Build m3u8 success.")
 
 def generateUdpxyM3U8(file):
-    os.makedirs(os.path.dirname(file), exist_ok=True)
     file = open(file, "w", encoding='utf-8')
     name = '成都电信IPTV - ' + datetime.now(china_tz).strftime("%Y-%m-%d %H:%M:%S")
     # title = f'#EXTM3U name="{name}"' + ' x-tvg-url="https://epg.erw.cc/all.xml.gz" url-tvg="http://epg.51zmt.top:8000/e.xml.gz"\n'
@@ -88,24 +88,24 @@ def generateUdpxyM3U8(file):
             if "dup" in c:
                 continue
             line = '#KODIPROP:inputstream=inputstream.ffmpegdirect\n#EXTINF:-1 tvg-logo="%s" tvg-id="%s" tvg-name="%s"%s group-title="%s",%s\n' % (
-                c["icon"], c["tvgId"], c["tvgName"], getCatchupStr("default", c.get("catchupDays"), None if c.get("catchupSource") is None else f'{c.get("catchupSource")}?playseek=${{(b)yyyyMMddHHmmss}}-${{(e)yyyyMMddHHmmss}}'), group, c["tvgName"])
-            line2 = homeLanAddress + '/rtp/' + c["address"] + "\n"
+                c["icon"], c["tvgId"], c["tvgName"], getCatchupStr("default", c.get("catchupDays"), None if c.get("catchupSource") is None else f'{c.get("catchupSource")}?playseek={{utc:YmdHMS}}-{{utcend:YmdHMS}}'), group, c["tvgName"])
+            line2 = homeLanAddress + '/udp/' + c["address"] + "\n"
 
             file.write(line)
             file.write(line2)
-    file.write(f"""#KODIPROP:inputstream=inputstream.ffmpegdirect
-#EXTINF:-1 tvg-name="凤凰中文" tvg-logo="https://iptv.zsdc.eu.org/logo/凤凰中文.png" group-title="港澳",凤凰中文
-{homeLanAddress}/udp/239.94.2.52:5140
-#KODIPROP:inputstream=inputstream.ffmpegdirect
-#EXTINF:-1 tvg-name="凤凰资讯" tvg-logo="https://iptv.zsdc.eu.org/logo/凤凰资讯.png" group-title="港澳",凤凰资讯
-{homeLanAddress}/udp/239.94.2.49:5140
-#KODIPROP:inputstream=inputstream.ffmpegdirect
-#EXTINF:-1 tvg-name="星空卫视" tvg-logo="https://iptv.zsdc.eu.org/logo/星空卫视.png" group-title="港澳",星空卫视
-{homeLanAddress}/udp/239.94.2.53:5140
-#KODIPROP:inputstream=inputstream.ffmpegdirect
-#EXTINF:-1 tvg-name="Channel[V]" tvg-logo="https://iptv.zsdc.eu.org/logo/ChannelV.png" group-title="港澳",Channel[V]
-{homeLanAddress}/udp/239.94.2.55:5140
-    """)
+#     file.write(f"""#KODIPROP:inputstream=inputstream.ffmpegdirect
+# #EXTINF:-1 tvg-name="凤凰中文" tvg-logo="https://iptv.zsdc.eu.org/logo/凤凰中文.png" group-title="港澳",凤凰中文
+# {homeLanAddress}/udp/239.94.2.52:5140
+# #KODIPROP:inputstream=inputstream.ffmpegdirect
+# #EXTINF:-1 tvg-name="凤凰资讯" tvg-logo="https://iptv.zsdc.eu.org/logo/凤凰资讯.png" group-title="港澳",凤凰资讯
+# {homeLanAddress}/udp/239.94.2.49:5140
+# #KODIPROP:inputstream=inputstream.ffmpegdirect
+# #EXTINF:-1 tvg-name="星空卫视" tvg-logo="https://iptv.zsdc.eu.org/logo/星空卫视.png" group-title="港澳",星空卫视
+# {homeLanAddress}/udp/239.94.2.53:5140
+# #KODIPROP:inputstream=inputstream.ffmpegdirect
+# #EXTINF:-1 tvg-name="Channel[V]" tvg-logo="https://iptv.zsdc.eu.org/logo/ChannelV.png" group-title="港澳",Channel[V]
+# {homeLanAddress}/udp/239.94.2.55:5140
+#     """)
     file.close()
     print("Build m3u8 success.")
 
@@ -121,6 +121,14 @@ def checkChannelExist(iptvList, channel):
             return True
     return False
 def generateHome():
+    for item in iptvList: #补齐logo
+        icon = ''
+        if os.path.exists(f'./logo/{item["tvgName"]}.png'):
+            icon = f'https://iptv.zsdc.eu.org/logo/{item["tvgName"]}.png'
+        if icon == '' and os.path.exists(f'./logo/{item["tvgId"]}.png'):
+            icon = f'https://iptv.zsdc.eu.org/logo/{item["tvgId"]}.png'
+        item["icon"] = icon
+
     m3u8_file = './home/iptv.m3u8'
     # epg_m3u8_file = './home/iptv_epg.m3u8'
     generateM3U8(m3u8_file)
@@ -172,9 +180,6 @@ if data.get("success"):
             name = 'CCTV14'
 
         group = filterCategory(name)
-        icon = ''
-        if os.path.exists(f'./logo/{name}.png'):
-            icon = f'https://iptv.zsdc.eu.org/logo/{name}.png'
 
         # 判断name是否在iptvList中
         if not checkChannelExist(iptvList, name):
@@ -195,16 +200,28 @@ if data.get("success"):
                 "address": channel.get("multicast_address", ""),
                 "catchupSource": channel.get("replay_url"),
                 "catchupDays": catchupDays,
-                "icon": icon,
                 "group": group
             })
+
+    # 排序
+    sc_tv_index = iptvList.index(next(item for item in iptvList if item["tvgName"] == "四川卫视"))
+    if sc_tv_index > -1:
+        for w_4k_item in weishi_4k_sourt:
+            for item in iptvList:
+                if item["tvgName"] == w_4k_item:
+                    iptvList.remove(item)
+                    iptvList.insert(sc_tv_index, item)
+                    sc_tv_index += 1
+                    break
 else:
     print("API 返回失败，请检查数据源")
 
 print("频道加载完成")
 
 for item in iptvList: #支持4K频道EPG展示
+    if item["tvgId"] == 'CCTV16 4K':
+        item["tvgId"] = 'CCTV16'
+        continue
     if item["tvgName"].find("4K") > 0 and checkChannelExist(iptvList, item["tvgName"].replace("4K", "")):
         item["tvgId"] = item["tvgName"].replace("4K", "")
-
 generateHome()
